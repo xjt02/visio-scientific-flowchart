@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="514" height="891" viewBox="0 0 514 891">
+  <rect width="514" height="891" fill="white"/>
+  <text x="257.0" y="28" text-anchor="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="14.0" font-weight="bold" fill="#000000">开始</text>
+  <path d="M400.0,333 L400.0,357" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <rect x="404.0" y="338.0" width="24" height="14.0" fill="white" stroke="#000000" stroke-width="0.5"/>
+  <text x="416.0" y="348.15" text-anchor="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">是</text>
+  <path d="M400.0,333 L400.0,414" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <rect x="404.0" y="366.5" width="24" height="14.0" fill="white" stroke="#000000" stroke-width="0.5"/>
+  <text x="416.0" y="376.65" text-anchor="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">否</text>
+  <path d="M400.0,645 L400.0,669" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <rect x="404.0" y="650.0" width="24" height="14.0" fill="white" stroke="#000000" stroke-width="0.5"/>
+  <text x="416.0" y="660.15" text-anchor="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">是</text>
+  <path d="M400.0,645 L400.0,726" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <rect x="404.0" y="678.5" width="24" height="14.0" fill="white" stroke="#000000" stroke-width="0.5"/>
+  <text x="416.0" y="688.65" text-anchor="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">否</text>
+  <path d="M400.0,78 L400.0,102" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,135 L400.0,159" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,192 L400.0,216" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,249 L400.0,273" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,333 L400.0,471" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,504 L400.0,528" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,561 L400.0,585" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <path d="M400.0,702 L400.0,783" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <rect x="355.0" y="50" width="90" height="28" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="67.0" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">开始</text>
+  <polygon points="361.0,102 454.0,102 439.0,135 346.0,135" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="121.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">数据采集</text>
+  <rect x="346.0" y="159" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="178.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">数据预处理</text>
+  <rect x="346.0" y="216" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="235.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">特征工程</text>
+  <polygon points="400.0,273 450.0,303.0 400.0,333 350.0,303.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="306.0" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">特征是否充分</text>
+  <rect x="346.0" y="357" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="376.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">进入模型训练</text>
+  <rect x="346.0" y="414" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="433.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">返回特征工程</text>
+  <rect x="346.0" y="471" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="490.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">模型训练</text>
+  <rect x="346.0" y="528" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="547.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">模型评估</text>
+  <polygon points="400.0,585 450.0,615.0 400.0,645 350.0,615.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="618.0" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">性能是否达标</text>
+  <polygon points="346.0,669 439.0,669 454.0,702 361.0,702" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="688.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">输出结果</text>
+  <rect x="346.0" y="726" width="108" height="33" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="745.5" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">返回模型训练</text>
+  <rect x="355.0" y="783" width="90" height="28" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="400.0" y="800.0" text-anchor="middle" dominant-baseline="middle" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="10.0" fill="#000000">结束</text>
+  <rect x="30" y="851" width="14" height="14" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="50" y="862" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">分析</text>
+  <rect x="100" y="851" width="14" height="14" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="120" y="862" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">判断</text>
+  <rect x="170" y="851" width="14" height="14" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="190" y="862" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">数据</text>
+  <rect x="240" y="851" width="14" height="14" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="260" y="862" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">预处理</text>
+  <rect x="310" y="851" width="14" height="14" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <text x="330" y="862" font-family="'Times New Roman', 'SimSun', '宋体', serif" font-size="9.0" fill="#000000">结果</text>
+</svg>
