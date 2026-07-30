@@ -2,10 +2,15 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyc
 *.egg-info/
 dist/
 build/
 *.egg
+
+# 测试缓存
+.pytest_cache/
+.pytest_cache/**/*
 
 # 虚拟环境
 .venv/

@@ -136,19 +136,29 @@ Claude 对话 ──输出──► graph.json (IR)
 ## Adapter 用法
 
 ```python
-from templates.ir_adapter import to_svg, to_vsdx, to_pptx
+from templates.ir_adapter import to_svg, to_vsdx, to_vsdx_xml, to_vsdx_com, to_pptx
 
 # 推荐：统一 IR → 4 种产物
 to_svg(ir,   "out.svg").save()
-to_vsdx(ir,  "out.vsdx").save()   # 默认走 visio_xml（跨平台）
+to_vsdx(ir,  "out.vsdx").save()   # 默认走 visio_com（论文模板保真度最高）
 to_pptx(ir,  "out.pptx").save()
 
-# 可选：用 visio_com（需 Windows + Visio + pywin32）
-from templates.ir_adapter import to_vsdx_com
-to_vsdx_com(ir, "out.vsdx").save()
+# 也可显式调用：
+to_vsdx_xml(ir, "out_xml.vsdx").save()   # 纯 Python XML 直写，跨平台
+to_vsdx_com(ir, "out_com.vsdx").save()   # Visio COM 自动化，要 Visio 启动慢
 
 # 也支持 DiagramSpec 输入（已生成的内存对象）
 from templates.ir_adapter import _ir_to_spec
 spec = _ir_to_spec(ir)
-to_svg.__wrapped__(spec, "out.svg") if False else to_svg(ir, "out.svg")  # 走 IR 路径
+to_svg(ir, "out.svg")  # 走 IR 路径
 ```
+
+### 后端路径选择指南
+
+| 入口 | 后端路径 | 优势 | 代价 |
+|------|---------|------|------|
+| `to_vsdx(ir, path)`（默认） | **visio_com** | 直接调用 Visio 模板 Master（`Start/End` 圆角起止、`Process`、`Decision` 菱形、`Data` 平行四边形、`Database` 圆柱等），与 `default_template.vsdx` 严格对齐；中轴线对齐 + 紧凑布局由 Visio 自动路由保证 | 需 Windows + Visio + pywin32；启动 Visio 进程（~5s） |
+| `to_vsdx_xml(ir, path)` | **visio_xml** | 跨平台、纯 Python、无需 Visio；启动快 | `decision` 自画 4 顶点菱形；`io_input` / `io_output` / `subprocess` / `database` 自动降级为 `process` 矩形 |
+| `to_vsdx_com(ir, path)` | **visio_com** | 同 `to_vsdx` | 同 `to_vsdx` |
+
+> **visio_com 论文模板基底**：`visio_com._init_visio()` 优先 `Visio.Documents.OpenEx(default_template.vsdx, 1)`（visOpenRO），清空 page1 自带的示例形状（保留页面主题、母版、StyleSheet），再同时打开 `BASFLO_M.vssx` 模具取 Decision / Data / Subprocess / Stored Data 等论文模板里没有的 master。

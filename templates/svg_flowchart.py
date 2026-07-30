@@ -12,7 +12,7 @@ r"""
   - 节点尺寸（英寸）: 主流程 1.496×0.46, 子流程 1.378×0.2, 注释 0.6-0.9×0.2
   - 边框: 细黑线 1pt
   - 填充: 白色为主（terminal 浅灰、子流程浅黄、IO 浅青）
-  - 连接线: 直角折线, 无箭头（与模板 EndArrow=0 一致）
+  - 连接线: 端点直连两点直线，无箭头（与模板 EndArrow=0 一致）
   - 字体颜色: 黑色 #000000
 
 用法:
@@ -27,6 +27,13 @@ from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Tuple
 from xml.sax.saxutils import escape
 import os
+
+# v2.0：连接点定位统一走 connection_point 抽象层
+from connection_point import (
+    get_connection_point,
+    get_resolver,
+    BACKEND_SVG,
+)
 
 
 # ── 配色方案（与论文.vsdx 模板对齐） ──────────────
@@ -540,87 +547,21 @@ class FlowchartBuilder:
         return "\n  ".join(parts)
 
     def _port(self, node_from: Node, node_to: Node) -> tuple:
-        """计算从 node_from 到 node_to 方向的边界交点"""
-        cx = node_from.x + node_from.w / 2
-        cy = node_from.y + node_from.h / 2
-        tx = node_to.x + node_to.w / 2
-        ty = node_to.y + node_to.h / 2
+        """计算从 node_from 到 node_to 方向的边界交点。
 
-        dx = tx - cx
-        dy = ty - cy
-
-        if abs(dx) < 1 and abs(dy) < 1:
-            return cx, cy
-
-        if self.direction == "vertical":
-            if abs(dy) > abs(dx) * 0.3:
-                if dy > 0:
-                    return cx, node_from.y + node_from.h
-                else:
-                    return cx, node_from.y
-            else:
-                if dx > 0:
-                    return node_from.x + node_from.w, cy
-                else:
-                    return node_from.x, cy
-        else:
-            if abs(dx) > abs(dy) * 0.3:
-                if dx > 0:
-                    return node_from.x + node_from.w, cy
-                else:
-                    return node_from.x, cy
-            else:
-                if dy > 0:
-                    return cx, node_from.y + node_from.h
-                else:
-                    return cx, node_from.y
-
-    def _is_loopback(self, src_node: Node, dst_node: Node) -> bool:
-        if self.direction == "vertical":
-            return dst_node.y < src_node.y
-        else:
-            return dst_node.x < src_node.x
+        v2.0：底层委托给 SvgResolver（connection_point 抽象层），
+        保留此方法是为了向后兼容（外部可能直接调用）。
+        """
+        # 把 direction 注入 resolver 实例（每次重新设置，简单安全）
+        resolver = get_resolver(BACKEND_SVG)
+        resolver._direction_state = self.direction
+        cp = get_connection_point(node_from, "auto",
+                                  backend=BACKEND_SVG, other=node_to)
+        return (cp.x, cp.y)
 
     def _edge_path(self, sx, sy, ex, ey, src_node, dst_node) -> str:
-        """生成连线路径，直角折线（与模板动态连接线一致）"""
-        is_loop = self._is_loopback(src_node, dst_node)
-
-        if self.direction == "vertical":
-            if is_loop:
-                offset = max(src_node.w, dst_node.w) / 2 + 30
-                rx = max(src_node.x + src_node.w, dst_node.x + dst_node.w) + offset
-                loop_sx = src_node.x + src_node.w
-                loop_sy = src_node.y + src_node.h / 2
-                loop_ex = dst_node.x + dst_node.w
-                loop_ey = dst_node.y + dst_node.h / 2
-                return (f"M{loop_sx},{loop_sy} "
-                        f"L{rx},{loop_sy} "
-                        f"L{rx},{loop_ey} "
-                        f"L{loop_ex},{loop_ey}")
-            else:
-                if abs(sx - ex) < 5:
-                    return f"M{sx},{sy} L{ex},{ey}"
-                else:
-                    mid_y = (sy + ey) / 2
-                    return f"M{sx},{sy} L{sx},{mid_y} L{ex},{mid_y} L{ex},{ey}"
-        else:
-            if is_loop:
-                offset = max(src_node.h, dst_node.h) / 2 + 30
-                ry = max(src_node.y + src_node.h, dst_node.y + dst_node.h) + offset
-                loop_sy = src_node.y + src_node.h
-                loop_sx = src_node.x + src_node.w / 2
-                loop_ey = dst_node.y + dst_node.h
-                loop_ex = dst_node.x + dst_node.w / 2
-                return (f"M{loop_sx},{loop_sy} "
-                        f"L{loop_sx},{ry} "
-                        f"L{loop_ex},{ry} "
-                        f"L{loop_ex},{loop_ey}")
-            else:
-                if abs(sy - ey) < 5:
-                    return f"M{sx},{sy} L{ex},{ey}"
-                else:
-                    mid_x = (sx + ex) / 2
-                    return f"M{sx},{sy} L{mid_x},{sy} L{mid_x},{ey} L{ex},{ey}"
+        """两点直线连线路径。"""
+        return f"M{sx},{sy} L{ex},{ey}"
 
     # ── 生成完整 SVG ──────────────────────────
 

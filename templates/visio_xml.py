@@ -15,8 +15,7 @@ Visio XML 直写生成器（不依赖 Visio COM，跨平台可用）。
   - 文字 0 留白（占满整个框 1.0W × 1.0H，完全对齐论文模板）
   - 默认带箭头 EndArrow=4（标准三角箭头，与模板 StyleSheet 9 对齐）；
     通过 with_arrows=False 可关闭。
-  - 连接器使用**自定义 4 段折线**（不走 Visio 自动路由），
-    确保异列连接必为直角折线而非对角斜线。
+  - v3.0：连接器简化为**两点直线**。
 
 用法:
     from visio_xml import VisioXmlFlowchart
@@ -36,6 +35,13 @@ import os
 import zipfile
 from dataclasses import dataclass, field
 from typing import List, Dict, Tuple, Optional
+
+# v2.0：连接点定位统一走 connection_point 抽象层
+from connection_point import (
+    get_connection_point,
+    get_resolver,
+    BACKEND_VISIO_XML,
+)
 
 
 _SENTINEL = None  # x/y 用 None 表示"未设置，等待 auto_layout 分配"
@@ -201,13 +207,9 @@ def _node_shape_xml(sid: int, node: "XNode") -> str:
 def _label_xml(
     pts: List[Tuple[float, float]], label: str,
 ) -> Tuple[str, str]:
-    """根据折线几何计算 label 的 TxtPin 偏移 + 字符设置。
+    """label 居中放在连线中点。
 
-    关键：避免标签文字盖在连线上。
-      - 4 段折线：标签放在 pts[1]-pts[2] 水平段的中点**上方** 0.2 in
-      - 同列垂直：标签放在连线中点**右侧** 0.25 in
-      - 兜底：放 bbox 中心
-
+    pts 是相对坐标（已平移到 bbox 原点）。
     返回 (char_and_txt_props_xml, label_text_xml)
     """
     if not label:
@@ -221,21 +223,9 @@ def _label_xml(
     text_h = 0.18
     text_w = max(0.5, len(label) * 0.12 + 0.05)
 
-    if len(pts) == 4:
-        # 4 段折线：水平段 (pts[1]→pts[2]) 中点上方
-        hx1, hy1 = pts[1]
-        hx2, hy2 = pts[2]
-        cx = (hx1 + hx2) / 2
-        cy = (hy1 + hy2) / 2 - 0.2
-    elif len(pts) == 2:
-        # 同列垂直：连线中点右侧
-        cx = pts[0][0] + 0.25
-        cy = (pts[0][1] + pts[1][1]) / 2
-    else:
-        cx, cy = bw / 2, bh / 2
+    # label 居中放在连线 bbox 中心
+    cx, cy = bw / 2, bh / 2
 
-    # shape PinX/PinY = bbox 中心 = (bx + bw/2, by + bh/2)
-    # TxtPinX 相对 shape PinX = 文字中心 x - shape PinX
     pin_cx = bx + bw / 2
     pin_cy = by + bh / 2
     tx = cx - pin_cx
@@ -260,44 +250,61 @@ def _label_xml(
     return char_section + txt_props, f'<Text><cp IX="0"/>{_xml_escape(label)}</Text>'
 
 
-# ── 折线算法（同 SVG _edge_path 思路） ──────────────────
+# ── 端点直连路径（两点直线，BeginX/EndX） ────
+
+# v2.0：内部轻量 node-like 容器，仅用于把分散的 (cx, cy, w, h, kind)
+# 参数打包喂给 connection_point resolver。XNode 自身也满足此协议。
+class _NodeLike:
+    __slots__ = ("x", "y", "w", "h", "kind")
+
+    def __init__(self, cx: float, cy: float, w: float, h: float, kind: str):
+        # 居中坐标 → 左上角坐标
+        self.x = cx - w / 2
+        self.y = cy - h / 2
+        self.w = w
+        self.h = h
+        self.kind = kind
+
 
 def _connector_path(
-    src_cx: float, src_cy: float, src_w: float, src_h: float,
-    dst_cx: float, dst_cy: float, dst_w: float, dst_h: float,
+    src_cx: float, src_cy: float, src_w: float, src_h: float, src_kind: str,
+    dst_cx: float, dst_cy: float, dst_w: float, dst_h: float, dst_kind: str,
 ) -> Tuple[List[Tuple[float, float]], float, float, float, float]:
-    """构造直角折线路径。
+    """构造两点直线连接。
 
-    规则：
-      - 同列：垂直直线（src 下边中点 → dst 上边中点）。
-      - 异列：4 段折线：
-            begin (src 下边中点)
-            → bend1（src 与 dst 之间的中间 Y）
-            → bend2（bend1 同一 Y，dst 中心 X）
-            → end (dst 上边中点)
-
-    返回: (pts, pin_x, pin_y, w, h)
-        pts 为相对坐标系的折线点（已平移到 bbox 原点）
+    端点按 VisioXmlResolver 智能选择：
+      - src 端（出度端）：按 src 中心 → dst 中心方向选 src 出边
+      - dst 端（入度端）：按 dst 中心 → src 中心方向选 dst 入边
     """
-    src_bot_x = src_cx
-    src_bot_y = src_cy - src_h / 2 - ARROW_GAP_IN
-    src_top_y = src_cy + src_h / 2
-    dst_top_x = dst_cx
-    dst_top_y = dst_cy + dst_h / 2 + ARROW_GAP_IN
-    dst_bot_y = dst_cy - dst_h / 2
+    src_node = _NodeLike(src_cx, src_cy, src_w, src_h, src_kind)
+    dst_node = _NodeLike(dst_cx, dst_cy, dst_w, dst_h, dst_kind)
+    src_cp = get_connection_point(
+        src_node, "auto", backend=BACKEND_VISIO_XML, other=dst_node,
+    )
+    dst_cp = get_connection_point(
+        dst_node, "auto", backend=BACKEND_VISIO_XML, other=src_node,
+    )
+    begin_x, begin_y = src_cp.x, src_cp.y
+    end_x, end_y = dst_cp.x, dst_cp.y
 
-    if abs(src_cx - dst_cx) < 0.01:
-        # 同列垂直直线
-        pts = [(src_bot_x, src_bot_y), (dst_top_x, dst_top_y)]
+    # 箭头缓冲：线段两端向内 ARROW_GAP_IN
+    if abs(begin_x - end_x) < 0.01:
+        if end_y > begin_y:
+            pts = [(begin_x, begin_y + ARROW_GAP_IN),
+                   (end_x,   end_y   - ARROW_GAP_IN)]
+        else:
+            pts = [(begin_x, begin_y - ARROW_GAP_IN),
+                   (end_x,   end_y   + ARROW_GAP_IN)]
+    elif abs(begin_y - end_y) < 0.01:
+        if end_x > begin_x:
+            pts = [(begin_x + ARROW_GAP_IN, begin_y),
+                   (end_x   - ARROW_GAP_IN, end_y)]
+        else:
+            pts = [(begin_x - ARROW_GAP_IN, begin_y),
+                   (end_x   + ARROW_GAP_IN, end_y)]
     else:
-        # 异列 4 段折线
-        mid_y = (src_bot_y + dst_top_y) / 2
-        pts = [
-            (src_bot_x, src_bot_y),    # begin: src 下边中点
-            (src_bot_x, mid_y),        # bend1
-            (dst_top_x, mid_y),        # bend2
-            (dst_top_x, dst_top_y),    # end: dst 上边中点
-        ]
+        # 异列：直接对角连接（不画折线）
+        pts = [(begin_x, begin_y), (end_x, end_y)]
 
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
@@ -316,10 +323,10 @@ def _connector_shape_xml(
     sid: int, src: XNode, dst: XNode,
     label: str = "", style: str = "solid", with_arrow: bool = True,
 ) -> str:
-    """构造连接器 Shape XML 段（自定义 4 段折线几何）。"""
+    """构造连接器 Shape XML 段（两点直线几何）。"""
     pts, pin_x, pin_y, w, h = _connector_path(
-        src.x + src.w / 2, src.y + src.h / 2, src.w, src.h,
-        dst.x + dst.w / 2, dst.y + dst.h / 2, dst.w, dst.h,
+        src.x + src.w / 2, src.y + src.h / 2, src.w, src.h, src.kind,
+        dst.x + dst.w / 2, dst.y + dst.h / 2, dst.w, dst.h, dst.kind,
     )
     line_pattern = {"solid": 1, "dashed": 2, "dotted": 3}.get(style, 1)
     end_arrow = 4 if with_arrow else 0

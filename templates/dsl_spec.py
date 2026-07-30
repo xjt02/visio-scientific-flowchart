@@ -51,7 +51,7 @@ class EdgeSpec:
     dst_text: str                       # 终点节点文字
     label: str = ""                     # 分支标注：是/否/Y/N
     style: str = "solid"                # solid | dashed | dotted
-    is_loopback: bool = False           # 是否为回环（解析器推断）
+    is_loopback: bool = False           # 是否为回环（解析器推断；保留虚线语义）
     note: str = ""
 
     def to_dict(self) -> dict:

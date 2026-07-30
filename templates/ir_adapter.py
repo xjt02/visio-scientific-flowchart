@@ -39,7 +39,7 @@ JSON IR 契约见 IR_CONTRACT.md（人类可读）和 ir_schema.json（机器可
     }
 
     to_svg(ir, "out.svg").save()
-    to_vsdx(ir, "out.vsdx").save()      # 默认走 visio_xml（纯 Python，跨平台）
+    to_vsdx(ir, "out.vsdx").save()      # 默认走 visio_com（论文模板保真度最高）
     to_pptx(ir, "out.pptx").save()
 """
 
@@ -119,7 +119,7 @@ def _node_positions(ir: Dict[str, Any]) -> Dict[str, tuple]:
     return out
 
 
-# ── 4 个公开入口（to_svg / to_vsdx_xml / to_vsdx_com / to_pptx） ──────
+# ── 4 个公开入口（to_svg / to_vsdx / to_vsdx_xml / to_vsdx_com / to_pptx） ──────
 
 def to_svg(ir: Dict[str, Any], filepath: str):
     """IR → SVG（推荐首选）。无第三方依赖。"""
@@ -132,31 +132,60 @@ def to_svg(ir: Dict[str, Any], filepath: str):
     )
 
 
+def to_vsdx(ir: Dict[str, Any], filepath: str):
+    """IR → vsdx（默认入口，走 visio_com）。
+
+    v3.1 起：默认走 visio_com 路径（Windows + Visio + pywin32），保证产物继承论文模板
+    的 Master 形状（Start/End 圆角起止、Process、Dynamic connector 等），无需 Visio
+    自绘降级。如需跨平台 / 无 Visio 环境兜底，请改调 `to_vsdx_xml()`。
+    """
+    return to_vsdx_com(ir, filepath)
+
+
 def to_vsdx_xml(ir: Dict[str, Any], filepath: str):
-    """IR → vsdx（纯 Python XML 直写，跨平台，无需 Visio）。
-    这是默认推荐的 vsdx 入口（无需 pywin32 / Visio 安装）。
+    """IR → vsdx（低阶 API：纯 Python XML 直写，跨平台）。
+
+    v3.1 起降级为低阶 API：默认输出已改走 visio_com（保真度更高），仅供无 Visio / 跨平台
+    环境兜底调用。劣势：decision 自画 4 顶点菱形可能未闭合；io/database 降级为矩形。
 
     注：VisioXmlFlowchart.from_spec 不支持 node_positions kwarg（与 svg/visio_com/pptx 不一致），
-    因此本入口直接走 add_node + 手动设 XNode.x/y/w/h 来覆盖默认布局（架构图分层）。"""
-    from visio_xml import VisioXmlFlowchart
+    因此本入口直接走 add_node + 手动设 XNode.x/y/w/h 来覆盖默认布局（架构图分层）。
+
+    v1.6.1 起：支持 meta.spacing="compact"（紧凑布局，节点垂直间距减半 0.6→0.3 in）。
+    实现方式：拿到 fc 后手动重排未指定 position 的节点的 x/y（不调 auto_layout 重写）。
+    """
+    from visio_xml import VisioXmlFlowchart, PAGE_W, PAGE_H, PAGE_MARGIN
     spec = _ir_to_spec(ir)
     fc = VisioXmlFlowchart.from_spec(spec, filepath)
 
-    # 应用 IR 中声明的 position 覆盖（架构图分层布局）
+    # 1) 架构图分层布局：应用 IR 中声明的 position 覆盖
     positions = _node_positions(ir)
     if positions:
         for node in fc.nodes:
             pos = positions.get(node.text)
             if pos:
                 node.x, node.y, node.w, node.h = pos
+
+    # 2) 紧凑布局（v1.6.1 新增）：仅在用户未指定任何 position 时生效，避免与架构图分层冲突
+    spacing = ir.get("meta", {}).get("spacing")
+    if spacing == "compact" and not positions:
+        x_center = PAGE_W / 2
+        y_cursor = PAGE_H - PAGE_MARGIN - 0.5
+        for node in fc.nodes:
+            node.x = x_center - node.w / 2
+            node.y = y_cursor - node.h
+            y_cursor -= node.h + 0.3  # compact v_gap = 0.3 in
     return fc
 
 
 def to_vsdx_com(ir: Dict[str, Any], filepath: str):
-    """IR → vsdx（Visio COM 自动化）。需要 Windows + Visio + pywin32。
+    """IR → vsdx（推荐默认：Visio COM 自动化，论文模板保真度最高）。
 
-    仅在需要「用 Visio 主题 / 模板 master」时使用；否则请用 to_vsdx_xml。
-    若环境不具备依赖，函数体 import 阶段会抛 ImportError。"""
+    依赖：Windows + Visio + pywin32。函数体 import 阶段缺失依赖即抛 ImportError。
+
+    优势：决策（菱形）/IO（平行四边形）/数据库（圆柱）等节点直接调用 Visio 模板 Master，
+    产物与论文模板 `default_template.vsdx` 严格对齐。
+    """
     from visio_com import VisioFlowchart
     spec = _ir_to_spec(ir)
     positions = _node_positions(ir)
@@ -175,12 +204,6 @@ def to_pptx(ir: Dict[str, Any], filepath: str):
         spec, filepath,
         node_positions=positions or None,
     )
-
-
-# ── 便捷别名（更短更常用） ──────────────────────────────
-
-# 大多数用户不需要区分 visio_xml 和 visio_com —— 默认走 XML 直写（跨平台）。
-to_vsdx = to_vsdx_xml
 
 
 # ── 自检 ─────────────────────────────────────────

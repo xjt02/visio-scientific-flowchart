@@ -10,11 +10,11 @@
 校验项：
     1. 字体：AsianFont=SimSun，ComplexScriptFont=Times New Roman
     2. 线宽：所有边框/连线 LineWeight=0.003333（与模板 0.24pt 对齐）
-    3. 折线：异列连接器必须有 ≥3 个 LineTo 节点（4 段折线）
+    3. 端点直连：连接器 v3.0 起走两点直线（MoveTo + 1 LineTo）
     4. 字符转义：中文文本不被破坏
     5. 节点+连线数量与 spec 一致
-    6. 直角折线：异列连接器的 4 段折线中相邻段必须正交（不斜穿）
-    7. 文件结构：解压后的 zip 必须包含 page1.xml + 模板部件完整
+    6. 文件结构：解压后的 zip 必须包含 page1.xml + 模板部件完整
+    7. 箭头默认值：与 with_arrows 一致
 """
 
 import os
@@ -88,13 +88,10 @@ def check_line_weight(page1: str) -> bool:
     return check(False, f"线宽不一致: {distinct}", "应统一为 0.003333 in（≈ 0.24 pt）")
 
 
-def check_orthogonal_connectors(page1: str, expected_edge_count: int,
-                                expect_all_orthogonal: bool = False) -> bool:
-    """检查连接器数量 + 折线段数。
+def check_straight_connectors(page1: str, expected_edge_count: int) -> bool:
+    """检查连接器数量 + 端点直连（v3.0 起）。
 
-    - 同列垂直连接器：2 段（MoveTo + 1 LineTo），是合法的
-    - 异列连接器：必须 ≥3 个 LineTo（4 段折线），不允许斜线
-    - expect_all_orthogonal=True 时，所有连接器都必须是 4 段折线
+    每个连接器必须恰好有 1 个 LineTo（MoveTo + 1 LineTo = 两点直线）。
     """
     connector_blocks = re.findall(
         r'<Shape[^>]*NameU="Dynamic connector"[^>]*>(.*?)</Shape>',
@@ -106,74 +103,20 @@ def check_orthogonal_connectors(page1: str, expected_edge_count: int,
         return False
     print(f"{PASS} 连接器数量 = {len(connector_blocks)}（与边数一致）")
 
-    straight = 0   # 2 段垂直线（同列）
-    bent = 0       # 4 段折线（异列）
-    bad = 0        # 既不是 2 段也不是 4 段的（异常）
+    straight = 0   # 1 LineTo（端点直连，合法）
+    bad = 0
     for block in connector_blocks:
         line_tos = re.findall(r'T="LineTo"', block)
         if len(line_tos) == 1:
             straight += 1
-        elif len(line_tos) >= 3:
-            bent += 1
         else:
             bad += 1
 
     if bad > 0:
-        return check(False, f"{bad} 个连接器段数异常（既不是 2 段也不是 4 段）")
-
-    if expect_all_orthogonal and straight > 0:
         return check(False,
-                     f"期望全部异列折线，但有 {straight} 个 2 段垂直连接器")
+                     f"{bad} 个连接器不是端点直连（v3.0 要求 LineTo=1）")
 
-    if bent == 0:
-        return check(True, f"全部 {straight} 个连接器均为同列垂直直线（合法）")
-    if straight == 0:
-        return check(True, f"全部 {bent} 个连接器均为异列 4 段折线（无斜线）")
-    return check(True,
-                 f"混合连接：{straight} 个同列直线 + {bent} 个异列折线（均合法）")
-
-
-def check_orthogonal_geometry(page1: str) -> bool:
-    """检查 4 段折线中相邻段必须正交（X1=X2 或 Y1=Y2）。"""
-    connector_blocks = re.findall(
-        r'<Shape[^>]*NameU="Dynamic connector"[^>]*>(.*?)</Shape>',
-        page1, re.DOTALL,
-    )
-    if not connector_blocks:
-        return True
-
-    bad = 0
-    total = 0
-    for block in connector_blocks:
-        # 提取所有几何点的 (X, Y)
-        points = re.findall(
-            r'<Row T="(?:MoveTo|LineTo)"[^>]*>.*?'
-            r'<Cell N="X" V="([^"]+)"/>.*?'
-            r'<Cell N="Y" V="([^"]+)"/>.*?</Row>',
-            block, re.DOTALL,
-        )
-        if len(points) < 3:
-            continue
-        total += 1
-        # 检查相邻两段是否正交
-        for i in range(len(points) - 1):
-            x1, y1 = float(points[i][0]), float(points[i][1])
-            x2, y2 = float(points[i + 1][0]), float(points[i + 1][1])
-            dx = abs(x2 - x1)
-            dy = abs(y2 - y1)
-            # 至少有一个分量为 0（水平或垂直）
-            if dx > 0.001 and dy > 0.001:
-                bad += 1
-                break
-
-    if total == 0:
-        return check(True, "无异列连接器（全部同列垂直线）")
-
-    if bad == 0:
-        return check(True, f"{total} 个异列连接器均为直角折线（无对角斜线）")
-    return check(False,
-                 f"{bad}/{total} 个连接器存在对角斜线段",
-                 "4 段折线相邻段必须满足 X 或 Y 不变（正交）")
+    return check(True, f"全部 {straight} 个连接器均为端点直连直线（v3.0）")
 
 
 def check_chinese_escape(page1: str, chinese_text: str) -> bool:
@@ -264,8 +207,7 @@ def test_basic_flowchart():
     all_ok &= check_title_present(page1, "测试流程图")
     all_ok &= check_chinese_font(page1)
     all_ok &= check_line_weight(page1)
-    all_ok &= check_orthogonal_connectors(page1, 5)
-    all_ok &= check_orthogonal_geometry(page1)
+    all_ok &= check_straight_connectors(page1, 5)
     all_ok &= check_chinese_escape(page1, "数据采集")
     all_ok &= check_arrow_default(page1, 4)
 
@@ -306,8 +248,7 @@ def test_from_spec():
     all_ok &= check_title_present(page1, "用户登录流程")
     all_ok &= check_chinese_font(page1)
     all_ok &= check_line_weight(page1)
-    all_ok &= check_orthogonal_connectors(page1, 5)
-    all_ok &= check_orthogonal_geometry(page1)
+    all_ok &= check_straight_connectors(page1, 5)
     all_ok &= check_chinese_escape(page1, "输入用户名密码")
     all_ok &= check_chinese_escape(page1, "进入首页")
 
@@ -316,9 +257,9 @@ def test_from_spec():
 
 
 def test_branched_flowchart():
-    """分支流程：含决策节点的左右分流（异列折线场景）。"""
+    """分支流程：含决策节点的左右分流（异列场景）。"""
     print("\n" + "=" * 60)
-    print("测试 3: 分支流程（异列折线 = 直角折线）")
+    print("测试 3: 分支流程（异列节点 + 端点直连）")
     print("=" * 60)
 
     fc = VisioXmlFlowchart("_test_out_3.vsdx", title="分支流程测试",
@@ -349,10 +290,8 @@ def test_branched_flowchart():
     all_ok &= check_node_and_edge_count(page1, 5, 5)
     all_ok &= check_chinese_font(page1)
     all_ok &= check_line_weight(page1)
-    # 测试 3 中节点都在同列垂直方向上，但有左右分支（条件判断 → 分支A/B 处理），
-    # 所以预期至少有异列折线
-    all_ok &= check_orthogonal_connectors(page1, 5, expect_all_orthogonal=False)
-    all_ok &= check_orthogonal_geometry(page1)   # 关键：异列必须是直角折线
+    # 测试 3 中节点分列，预期所有连接器都是端点直连
+    all_ok &= check_straight_connectors(page1, 5)
 
     os.remove("_test_out_3.vsdx")
     return all_ok
@@ -392,7 +331,7 @@ def main():
     results = []
     results.append(("基础流程图",       test_basic_flowchart()))
     results.append(("from_spec 入口",   test_from_spec()))
-    results.append(("分支流程折线",     test_branched_flowchart()))
+    results.append(("分支流程",         test_branched_flowchart()))
     results.append(("无箭头模式",       test_no_arrows()))
 
     print("\n" + "=" * 60)

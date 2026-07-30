@@ -136,14 +136,18 @@ NL_DESCRIPTIONS = {
 # ── Adapter 入口按 format 路由 ───────────────────────────────
 
 def render(ir: dict, fmt: str, out_path: str):
-    """统一入口：IR → fmt 产物。fmt = 'svg' | 'vsdx' | 'pptx'。"""
+    """统一入口：IR → fmt 产物。fmt = 'svg' | 'vsdx' | 'pptx'。
+
+    v3.1 起：fmt='vsdx' 默认走 visio_com（论文模板保真度最高）。
+    无 Visio 环境请改调 `to_vsdx_xml()`。
+    """
     if fmt == "svg":
         from ir_adapter import to_svg
         to_svg(ir, out_path).save()
     elif fmt == "vsdx":
-        # 默认走 visio_xml（跨平台，无需 Visio 安装）
-        from ir_adapter import to_vsdx_xml
-        to_vsdx_xml(ir, out_path).save()
+        # 默认走 visio_com（论文模板保真度最高；需 Windows + Visio + pywin32）
+        from ir_adapter import to_vsdx_com
+        to_vsdx_com(ir, out_path).save()
     elif fmt == "pptx":
         from ir_adapter import to_pptx
         to_pptx(ir, out_path).save()

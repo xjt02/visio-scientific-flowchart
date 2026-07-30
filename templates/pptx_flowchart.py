@@ -11,7 +11,7 @@ PowerPoint 科研流程图生成器（与论文.vsdx 模板样式对齐）
   - 字号: 10pt 节点正文 / 14pt 标题
   - 节点形状: 矩形（白底黑边）
   - 节点尺寸（英寸）: 主流程 1.496×0.46, 子流程 1.378×0.2
-  - 连接线: 无箭头（与模板 EndArrow=0 一致）
+  - 连接线: 端点直连两点直线，无箭头（与模板 EndArrow=0 一致）
   - 边框: 黑色 1pt
 
 用法:
@@ -27,6 +27,12 @@ from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.dml.color import RGBColor
 from typing import Optional, Tuple, Dict
+
+# v2.0：连接点定位统一走 connection_point 抽象层
+from connection_point import (
+    get_connection_point,
+    BACKEND_PPTX,
+)
 
 
 # ── 样式常量（与论文.vsdx 模板对齐） ──────────────
@@ -126,7 +132,8 @@ class PptxFlowchart:
             self._set_eastasian_font(p, FONT_ASIAN)
             p.alignment = PP_ALIGN.CENTER
             self._next_y = 1.0
-            self._next_x = self._center_x - self._node_w / 2
+            # 垂直模式下，_next_x 不再使用；每个节点按当前 w 重新居中
+            self._next_x = 0  # 占位，实际 _add_shape 会忽略
 
     def _set_eastasian_font(self, paragraph, font_name: str):
         """设置段落的中文字体（python-pptx 通过 XML 直接写入）"""
@@ -163,7 +170,11 @@ class PptxFlowchart:
         """添加流程图形状（白底黑边矩形，对齐模板）"""
         w = w or self._node_w
         h = h or self._node_h
-        x = x if x is not None else self._next_x
+        # 垂直模式：所有节点按当前 w 重新居中（保证菱形/矩形/起止统一中轴线）
+        if self.direction == "vertical" and x is None:
+            x = self._center_x - w / 2
+        else:
+            x = x if x is not None else self._next_x
         y = y if y is not None else self._next_y
 
         # 形状类型映射（模板统一为矩形，决策用菱形）
@@ -278,12 +289,16 @@ class PptxFlowchart:
 
         use_arrow = self.with_arrows if with_arrow is None else with_arrow
 
-        # 添加连接线（v1.5.1：使用 ELBOW connector 自动走直角折线）
-        # ELBOW = 2；直角折线 connector；同列时退化为垂直直线
+        # v2.0：通过 connection_point 抽象层取连接点（不再硬编码 src 底中→dst 顶中）
+        # 支持横向、菱形顶点；src/dst 可任意相对位置
+        src_cp = get_connection_point(src, "auto", backend=BACKEND_PPTX, other=dst)
+        dst_cp = get_connection_point(dst, "auto", backend=BACKEND_PPTX, other=src)
+
+        # 添加连接线（MSO_CONNECTOR.STRAIGHT，端点直连）
         connector = self.slide.shapes.add_connector(
-            MSO_CONNECTOR.ELBOW,
-            int(src.left + src.width / 2), int(src.top + src.height),
-            int(dst.left + dst.width / 2), int(dst.top)
+            MSO_CONNECTOR.STRAIGHT,
+            int(src_cp.x), int(src_cp.y),
+            int(dst_cp.x), int(dst_cp.y),
         )
         connector.line.color.rgb = ARROW_COLOR
         connector.line.width = Pt(LINE_WEIGHT_PT)
